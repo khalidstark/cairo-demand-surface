@@ -149,7 +149,8 @@ res['attraction_weight_validation'] = val; log('attraction validation', {k: {a: 
 M_RATE = 1.05                                     # trips/person/day (JICA CREATS 0.95-1.16, secondary source)
 Ptot = pop_est.sum()
 def surface(prf, dw, pop_u, W_, m=M_RATE, sh=share):
-    Nd = {s: m * Ptot * sh[s] for s in ['work', 'edu', 'pers']}        # daily arrivals per stock type (all non-home trips); home arrivals by closure
+    nh = sh['work'] + sh['edu'] + sh['pers']
+    Nd = {s: 0.5 * m * Ptot * sh[s] / nh for s in ['work', 'edu', 'pers']}   # daily arrivals per stock type: half of all daily trips are outbound legs (every outbound leg has a return, home arrivals by closure)
     arr = {s: Nd[s] * prf[s] for s in Nd}                              # per hour
     dep = {}; pres = {}
     for s in Nd:

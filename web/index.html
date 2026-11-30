@@ -28,7 +28,7 @@ h1 em{color:var(--accent);font-style:italic}
 .sub{color:var(--mute);font-size:13px;line-height:1.45;margin:0}
 #ctrl{padding:14px 16px 16px;overflow:auto}
 .lbl{font:500 10.5px/1 'DM Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:2px 0 8px}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
 .seg button{all:unset;cursor:pointer;text-align:center;padding:9px 6px;border-radius:10px;border:1px solid var(--line);font-size:12.5px;color:var(--mute);line-height:1.15;transition:.15s}
 .seg button:hover{color:var(--ink);border-color:rgba(255,255,255,.25)}
 .seg button[aria-pressed="true"]{background:rgba(255,179,71,.14);border-color:var(--accent);color:var(--ink)}
@@ -47,7 +47,7 @@ h1 em{color:var(--accent);font-style:italic}
 #ticks{display:flex;justify-content:space-between;font:400 11px 'DM Mono',monospace;color:var(--mute)}
 #note{font-size:11.5px;color:var(--dim);line-height:1.45;margin-top:10px}
 #chart{width:100%;height:84px;display:block;margin-top:2px}
-#stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 4px}
+#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 4px}
 .stat{border:1px solid var(--line);border-radius:10px;padding:8px 9px}
 .stat b{display:block;font:400 22px/1.1 'Instrument Serif',serif}
 .stat span{font-size:10.5px;color:var(--dim);letter-spacing:.02em}
@@ -185,7 +185,7 @@ function colorOf(f){
 function heightOf(f){
   if(!state.ext) return 0;
   const m=['dn','wp','unc'].includes(state.mode)?'pop':state.mode,[lo,hi]=domainFor(m);
-  const v=valueOf(f,m); return Math.max(0,Math.min(1,(Math.log(Math.max(v,lo))-Math.log(lo))/(Math.log(hi)-Math.log(lo))))**1.25*9000;
+  const v=valueOf(f,m); return Math.max(0,Math.min(1,(Math.log(Math.max(v,lo))-Math.log(lo))/(Math.log(hi)-Math.log(lo))))**1.4*5500;
 }
 function layers(){
   return [new deck.GeoJsonLayer({
@@ -266,7 +266,7 @@ function play(on){state.playing=on;$('#play').innerHTML=on?'&#10073;&#10073;':'&
 async function init(){
   const [d,m]=await Promise.all([fetch('data/units.geojson').then(r=>r.json()),fetch('data/meta.json').then(r=>r.json())]);
   DATA=d;META=m;
-  map=new maplibregl.Map({container:'map',style:'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json',center:[31.30,30.06],zoom:9.7,pitch:0,bearing:0,attributionControl:{compact:true},maxZoom:16,minZoom:8});
+  map=new maplibregl.Map({container:'map',style:'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json',center:[31.30,30.06],zoom:innerWidth<760?8.6:9.7,pitch:0,bearing:0,attributionControl:{compact:true},maxZoom:16,minZoom:8});
   map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
   overlay=new deck.MapboxOverlay({interleaved:false,layers:[],getTooltip:null});map.addControl(overlay);
   map.on('load',()=>{
@@ -289,6 +289,7 @@ init().catch(e=>{$('#loading div').textContent='Could not load data: '+e.message
 // URL state
 const q=new URLSearchParams(location.search);if(q.get('m')&&SPEC[q.get('m')]){state.mode=q.get('m');document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===state.mode))}
 if(q.get('h'))state.hour=+q.get('h');if(q.get('ext')==='1'){state.ext=true;$('#ext').checked=true}if(q.get('min')==='1')$('#side').classList.add('min');
+if(state.ext)setTimeout(()=>map.easeTo({pitch:52,bearing:-18,duration:0}),100);
 </script>
 </body>
 </html>
