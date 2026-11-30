@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cairo Pulse: hourly demand surface</title>
+<meta name="description" content="Functional spatial units and hourly population demand for Greater Cairo (GIW26).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0d12; --panel:rgba(16,19,27,.86); --panel-solid:#10131b; --line:rgba(255,255,255,.09);
+  --ink:#eceef3; --mute:#9aa1b2; --dim:#6b7285; --accent:#ffb347; --accent2:#7bd3ff; --good:#7ee0a8; --bad:#ff7a7a;
+  --r:14px; --gutter:16px;
+}
+@media (prefers-color-scheme: light){ :root[data-theme="auto"]{ } }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;overflow:hidden}
+#map{position:absolute;inset:0}
+.glass{background:var(--panel);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#side{position:absolute;top:var(--gutter);left:var(--gutter);width:372px;max-height:calc(100% - 2*var(--gutter));display:flex;flex-direction:column;gap:12px;z-index:5}
+#head{padding:18px 18px 14px}
+.kicker{font:500 11px/1 'DM Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h1{font:400 34px/1.02 'Instrument Serif',serif;margin:8px 0 6px;letter-spacing:-.01em}
+h1 em{color:var(--accent);font-style:italic}
+.sub{color:var(--mute);font-size:13px;line-height:1.45;margin:0}
+#ctrl{padding:14px 16px 16px;overflow:auto}
+.lbl{font:500 10.5px/1 'DM Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:2px 0 8px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
+.seg button{all:unset;cursor:pointer;text-align:center;padding:9px 6px;border-radius:10px;border:1px solid var(--line);font-size:12.5px;color:var(--mute);line-height:1.15;transition:.15s}
+.seg button:hover{color:var(--ink);border-color:rgba(255,255,255,.25)}
+.seg button[aria-pressed="true"]{background:rgba(255,179,71,.14);border-color:var(--accent);color:var(--ink)}
+.row{display:flex;align-items:center;gap:10px}
+#hour{flex:1;accent-color:var(--accent);height:28px}
+#play{all:unset;cursor:pointer;width:40px;height:40px;border-radius:50%;background:var(--accent);color:#1a1205;display:grid;place-items:center;font-size:15px;flex:none}
+#clock{font:400 44px/1 'Instrument Serif',serif;min-width:92px}
+#clock small{font:500 11px 'DM Mono',monospace;color:var(--mute);margin-left:6px;letter-spacing:.08em}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 14px}
+.chips button{all:unset;cursor:pointer;font-size:12px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.chips button:hover{color:var(--ink)}
+.toggle{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mute);margin:10px 0}
+.toggle input{accent-color:var(--accent);width:18px;height:18px}
+#legend{margin-top:12px}
+#bar{height:10px;border-radius:5px;margin:6px 0 4px}
+#ticks{display:flex;justify-content:space-between;font:400 11px 'DM Mono',monospace;color:var(--mute)}
+#note{font-size:11.5px;color:var(--dim);line-height:1.45;margin-top:10px}
+#chart{width:100%;height:84px;display:block;margin-top:2px}
+#stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 4px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:8px 9px}
+.stat b{display:block;font:400 22px/1.1 'Instrument Serif',serif}
+.stat span{font-size:10.5px;color:var(--dim);letter-spacing:.02em}
+#card{position:absolute;right:var(--gutter);top:var(--gutter);width:300px;padding:14px 16px;z-index:5;display:none}
+#card h3{font:400 22px/1.1 'Instrument Serif',serif;margin:0 0 2px}
+#card .meta{font-size:12px;color:var(--mute);margin-bottom:10px}
+#card table{width:100%;border-collapse:collapse;font-size:12.5px}
+#card td{padding:4px 0;border-bottom:1px solid var(--line)}
+#card td:last-child{text-align:right;font-family:'DM Mono',monospace;font-size:12px}
+#card .x{position:absolute;top:8px;right:10px;cursor:pointer;color:var(--mute);font-size:18px;background:none;border:0}
+#spark{width:100%;height:64px;margin-top:8px}
+.badge{display:inline-block;font:500 10px 'DM Mono',monospace;padding:3px 7px;border-radius:99px;border:1px solid var(--line);letter-spacing:.06em;margin-left:6px;vertical-align:middle}
+.badge.inf{color:var(--accent);border-color:rgba(255,179,71,.5)}
+.badge.val{color:var(--good);border-color:rgba(126,224,168,.5)}
+#credit{position:absolute;right:var(--gutter);bottom:34px;z-index:4;font-size:10.5px;color:var(--dim);text-align:right;max-width:46vw}
+#loading{position:absolute;inset:0;display:grid;place-items:center;z-index:20;background:var(--bg);transition:opacity .5s}
+#loading div{font:400 28px 'Instrument Serif',serif;color:var(--mute)}
+#sheetbtn{display:none}
+@media (max-width:760px){
+  #side{top:auto;bottom:0;left:0;right:0;width:100%;max-height:62vh;border-radius:18px 18px 0 0;gap:0;background:var(--panel-solid);border-top:1px solid var(--line);box-shadow:0 -10px 40px rgba(0,0,0,.5);transition:transform .25s}
+  #side.min{transform:translateY(calc(100% - 118px))}
+  #side .glass{border:0;border-radius:0;box-shadow:none;background:transparent;backdrop-filter:none}
+  #head{padding:12px var(--gutter) 6px;cursor:pointer} h1{font-size:25px;margin:4px 0 2px} .sub{display:none}
+  #head::before{content:"";display:block;width:38px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
+  #ctrl{padding:6px var(--gutter) calc(18px + env(safe-area-inset-bottom))}
+  #clock{font-size:36px}
+  #card{left:var(--gutter);right:var(--gutter);top:var(--gutter);width:auto}
+  #credit{display:none}
+}
+.maplibregl-ctrl-attrib{font-size:10px!important}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="loading"><div>Loading 7,276 units...</div></div>
+
+<aside id="side">
+  <div id="head" class="glass">
+    <div class="kicker">GIW26 · Greater Cairo · demand surface</div>
+    <h1>Cairo <em>Pulse</em></h1>
+    <p class="sub">7,276 functional spatial units replace the 100 m grid. Population anchored to CAPMAS 2018; hourly demand calibrated on 22,220 real TfC trips.</p>
+  </div>
+  <div id="ctrl" class="glass">
+    <div class="lbl">Layer</div>
+    <div class="seg" id="modes">
+      <button data-m="pop" aria-pressed="true">Residents</button>
+      <button data-m="demand">Trip ends</button>
+      <button data-m="presence">People present</button>
+      <button data-m="dn">Day / night</button>
+      <button data-m="wp">vs WorldPop</button>
+      <button data-m="unc">Uncertainty</button>
+    </div>
+    <div id="timebox">
+      <div class="row">
+        <button id="play" aria-label="Play">&#9654;</button>
+        <div id="clock">08:00<small id="period">AM PEAK</small></div>
+      </div>
+      <input id="hour" type="range" min="0" max="23" step="1" value="8" aria-label="Hour of day">
+      <div class="chips" id="chips">
+        <button data-h="3">Night</button><button data-h="8">AM peak</button><button data-h="12">Midday</button><button data-h="17">PM peak</button><button data-h="20">Evening</button>
+      </div>
+    </div>
+    <div class="toggle"><label for="ext">3D relief (height = value)</label><input type="checkbox" id="ext"></div>
+    <div class="toggle"><label for="dens">Per km&sup2; (density)</label><input type="checkbox" id="dens" checked></div>
+    <div id="legend">
+      <div class="lbl" id="legtitle">Residents per km&sup2;</div>
+      <div id="bar"></div><div id="ticks"></div>
+    </div>
+    <div id="stats"></div>
+    <div class="lbl" style="margin-top:14px">Citywide trip ends/h (orange, millions) vs TfC survey counts (blue bars)</div>
+    <canvas id="chart"></canvas>
+    <div id="note"></div>
+  </div>
+</aside>
+
+<div id="card" class="glass"><button class="x" id="cardx" aria-label="Close">&times;</button><div id="cardbody"></div></div>
+<div id="credit">Data: CAPMAS via Transport for Cairo (CC BY-NC), GlobalBuildingAtlas, OSM (ODbL), WorldPop (CC BY), COD-AB (CC BY-IGO). Basemap CARTO.</div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/deck.gl@8.9.35/dist.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const state={mode:'pop',hour:8,ext:false,dens:true,playing:false};
+let DATA=null,META=null,overlay=null,map=null,selected=null,vmax={};
+const fmt=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e4?Math.round(n/1e3)+'k':n>=1e3?(n/1e3).toFixed(1)+'k':Math.round(n).toString();
+const fmtp=n=>Math.round(n).toLocaleString('en-US');
+const period=h=>h<6||h>=21?'NIGHT':h<10?'AM PEAK':h<15?'MIDDAY':h<19?'PM PEAK':'EVENING';
+// color ramps
+const RAMPS={
+ seq:[[13,8,35],[62,14,98],[121,28,109],[183,55,84],[230,106,48],[250,170,50],[252,236,134]],
+ cool:[[10,18,40],[18,52,100],[24,98,150],[40,150,180],[100,205,190],[200,240,200]],
+ div:[[60,118,214],[120,170,230],[205,222,240],[240,240,240],[246,215,175],[238,160,90],[210,90,40]],
+ unc:[[24,30,52],[40,70,120],[90,110,170],[190,120,170],[250,150,120],[255,215,130]]};
+const ramp=(name,t)=>{t=Math.max(0,Math.min(1,t));const r=RAMPS[name],x=t*(r.length-1),i=Math.min(r.length-2,Math.floor(x)),f=x-i;return r[i].map((c,k)=>Math.round(c+(r[i+1][k]-c)*f))};
+const gradCss=name=>'linear-gradient(90deg,'+RAMPS[name].map((c,i)=>`rgb(${c}) ${i/(RAMPS[name].length-1)*100}%`).join(',')+')';
+
+function valueOf(f,m=state.mode,h=state.hour){
+  const p=f.properties,A=Math.max(p.a,1e-4);
+  switch(m){
+    case 'pop': return state.dens?p.p/A:p.p;
+    case 'demand': return state.dens?p.d[h]/A:p.d[h];
+    case 'presence': return state.dens?p.q[h]/A:p.q[h];
+    case 'dn': return p.dn;
+    case 'wp': return Math.log2((p.p+30)/(p.w+30));
+    case 'unc': return (p.ph-p.pl)/Math.max(p.p+20,1)/2;
+  }
+}
+const SPEC={
+  pop:{ramp:'seq',log:true,title:()=>state.dens?'Residents per km²':'Residents per unit'},
+  demand:{ramp:'seq',log:true,title:()=>(state.dens?'Trip ends per hour per km²':'Trip ends per hour per unit')+' · '+String(state.hour).padStart(2,'0')+':00'},
+  presence:{ramp:'cool',log:true,title:()=>(state.dens?'People present per km²':'People present per unit')+' · '+String(state.hour).padStart(2,'0')+':00'},
+  dn:{ramp:'div',log:false,lo:0.5,hi:2.0,logdiv:true,title:()=>'Midday ÷ night presence (>1: daytime place)'},
+  wp:{ramp:'div',log:false,lo:-1.5,hi:1.5,title:()=>'Units vs WorldPop (log₂ ratio; orange: units higher)'},
+  unc:{ramp:'unc',log:false,lo:0,hi:1.2,title:()=>'Relative half-width of 90% interval'}};
+function domainFor(m){
+  const key=m+(state.dens?'d':'a');
+  if(vmax[key]) return vmax[key];
+  // fixed domain across hours so the time slider shows real change: use 95th percentile over all hours
+  let vals=[];
+  if(m==='demand'||m==='presence'){for(let h=0;h<24;h+=3)for(const f of DATA.features)vals.push(valueOf(f,m,h));}
+  else for(const f of DATA.features)vals.push(valueOf(f,m));
+  vals=vals.filter(v=>v>0&&isFinite(v)).sort((a,b)=>a-b);
+  const q=x=>vals[Math.floor(x*(vals.length-1))];
+  return vmax[key]=[q(0.03),q(0.985)];
+}
+function colorOf(f){
+  const m=state.mode,s=SPEC[m],v=valueOf(f);
+  let t;
+  if(s.log){const [lo,hi]=domainFor(m);t=(Math.log(Math.max(v,lo*0.5))-Math.log(lo))/(Math.log(hi)-Math.log(lo));}
+  else if(s.logdiv){t=(Math.log2(Math.max(v,1e-3))-Math.log2(s.lo))/(Math.log2(s.hi)-Math.log2(s.lo));}
+  else t=(v-s.lo)/(s.hi-s.lo);
+  const c=ramp(s.ramp,t); const a=s.log?Math.round(70+155*Math.max(0,Math.min(1,t*2.2))):225;
+  return [...c,a];
+}
+function heightOf(f){
+  if(!state.ext) return 0;
+  const m=['dn','wp','unc'].includes(state.mode)?'pop':state.mode,[lo,hi]=domainFor(m);
+  const v=valueOf(f,m); return Math.max(0,Math.min(1,(Math.log(Math.max(v,lo))-Math.log(lo))/(Math.log(hi)-Math.log(lo))))**1.25*9000;
+}
+function layers(){
+  return [new deck.GeoJsonLayer({
+    id:'units',data:DATA,pickable:true,stroked:true,filled:true,extruded:state.ext,wireframe:false,
+    getFillColor:colorOf,getElevation:heightOf,getLineColor:[8,10,16,90],lineWidthMinPixels:0.4,getLineWidth:1,
+    material:{ambient:.55,diffuse:.6,shininess:20},
+    transitions:{getFillColor:260,getElevation:420},
+    updateTriggers:{getFillColor:[state.mode,state.hour,state.dens],getElevation:[state.mode,state.hour,state.dens,state.ext]},
+    autoHighlight:true,highlightColor:[255,255,255,70],
+    onClick:i=>{if(i.object)showCard(i.object);else hideCard()}
+  })];
+}
+function refresh(){
+  overlay.setProps({layers:layers()});
+  const s=SPEC[state.mode];$('#legtitle').textContent=s.title();$('#bar').style.background=gradCss(s.ramp);
+  let t=[];
+  if(s.log){const [lo,hi]=domainFor(state.mode);const n=4;for(let i=0;i<=n;i++)t.push(fmt(Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*i/n)));}
+  else if(s.logdiv){t=['0.5×','0.7×','1×','1.4×','2×+'];}
+  else if(state.mode==='wp'){t=['units ÷2.8','','equal','','units ×2.8'];}
+  else t=['0','±30%','±60%','±90%','±120%'];
+  $('#ticks').innerHTML=t.map(x=>`<span>${x}</span>`).join('');
+  $('#timebox').style.opacity=(state.mode==='demand'||state.mode==='presence')?1:.35;
+  $('#hour').disabled=!(state.mode==='demand'||state.mode==='presence');
+  $('#clock').firstChild.textContent=String(state.hour).padStart(2,'0')+':00';$('#period').textContent=period(state.hour);
+  $('#hour').value=state.hour;
+  drawChart();updateNote();
+  if(selected)drawSpark();
+}
+function updateNote(){
+  const N={
+   pop:'Population model trained on 1,525 TfC hexagons (CAPMAS 2018) with spatial block cross-validation; inside the hexagon footprint totals are controlled to the survey figures, elsewhere extrapolated.',
+   demand:'Trip ends (departures + arrivals). Shape calibrated on the TfC OD survey; absolute level assumes 1.05 trips/person/day. Night hours are inferred, the survey covers 06-23.',
+   presence:'Residents at home + people at workplaces, schools and activity POIs, from arrival profiles and fitted dwell times. Inferred, not validated against phone data.',
+   dn:'Ratio of average presence 10:00-16:00 to 23:00-05:00. Above 1: job/school/shop districts; below 1: dormitory neighbourhoods.',
+   wp:'Where functional units and WorldPop (2020, 100 m) disagree. Orange: units give more people than WorldPop.',
+   unc:'Conformal intervals: validated on held-out spatial blocks at hexagon level; the unit-level width adds an allocation term (inferred).'};
+  $('#note').textContent=N[state.mode];
+}
+function drawChart(){
+  const c=$('#chart'),dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);x.clearRect(0,0,W,H);
+  const m=META.city_te,sv=META.survey;const mx=Math.max(...m)*1.08,sx=h=>6+(W-12)*h/23,sy=v=>H-14-(H-22)*v/mx;
+  const sm=sv.reduce((a,b)=>a+b,0),smax=Math.max(...sv);
+  x.fillStyle='rgba(123,211,255,.28)';for(let h=0;h<24;h++){const bh=(H-22)*sv[h]/smax*0.8;x.fillRect(sx(h)-4,H-14-bh,8,bh);}
+  x.beginPath();m.forEach((v,h)=>h?x.lineTo(sx(h),sy(v)):x.moveTo(sx(h),sy(v)));x.strokeStyle='#ffb347';x.lineWidth=2;x.stroke();
+  x.lineTo(sx(23),H-14);x.lineTo(sx(0),H-14);x.fillStyle='rgba(255,179,71,.10)';x.fill();
+  x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=1;x.beginPath();x.moveTo(sx(state.hour),4);x.lineTo(sx(state.hour),H-14);x.stroke();
+  x.fillStyle='#6b7285';x.font='10px DM Mono';[0,6,12,18,23].forEach(h=>x.fillText(String(h).padStart(2,'0'),sx(h)-6,H-2));
+}
+function drawSpark(){
+  const p=selected.properties,c=$('#spark');if(!c)return;const dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);
+  const hi=p.dh,lo=p.dl,d=p.d,mx=Math.max(...hi)*1.05,sx=h=>4+(W-8)*h/23,sy=v=>H-12-(H-16)*v/mx;
+  x.beginPath();hi.forEach((v,h)=>h?x.lineTo(sx(h),sy(v)):x.moveTo(sx(h),sy(v)));for(let h=23;h>=0;h--)x.lineTo(sx(h),sy(lo[h]));x.closePath();x.fillStyle='rgba(255,179,71,.2)';x.fill();
+  x.beginPath();d.forEach((v,h)=>h?x.lineTo(sx(h),sy(v)):x.moveTo(sx(h),sy(v)));x.strokeStyle='#ffb347';x.lineWidth=2;x.stroke();
+  x.strokeStyle='rgba(255,255,255,.7)';x.beginPath();x.moveTo(sx(state.hour),2);x.lineTo(sx(state.hour),H-12);x.stroke();
+  x.fillStyle='#6b7285';x.font='10px DM Mono';[0,6,12,18,23].forEach(h=>x.fillText(String(h).padStart(2,'0'),sx(h)-6,H-1));
+}
+function showCard(f){
+  selected=f;const p=f.properties,h=state.hour;
+  $('#cardbody').innerHTML=`<h3>${p.n||'Unit '+p.i}</h3><div class="meta">${p.g} · qism ${p.q_||''} · ${p.a.toFixed(3)} km²${p.s?'<span class="badge val">TfC-controlled</span>':'<span class="badge inf">extrapolated</span>'}</div>
+  <table>
+   <tr><td>Residents</td><td>${fmtp(p.p)} <span style="color:var(--dim)">(${fmtp(p.pl)}-${fmtp(p.ph)})</span></td></tr>
+   <tr><td>WorldPop 2020</td><td>${fmtp(p.w)}</td></tr>
+   <tr><td>Jobs</td><td>${fmtp(p.j)}</td></tr>
+   <tr><td>Buildings · POIs</td><td>${fmtp(p.nb)} · ${p.np}</td></tr>
+   <tr><td>Present at ${String(h).padStart(2,'0')}:00</td><td>${fmtp(p.q[h])}</td></tr>
+   <tr><td>Midday ÷ night</td><td>${p.dn.toFixed(2)}×</td></tr>
+  </table>
+  <div class="lbl" style="margin-top:10px">Trip ends per hour (band: 90% Monte Carlo)</div><canvas id="spark"></canvas>`;
+  $('#card').style.display='block';drawSpark();
+}
+function hideCard(){$('#card').style.display='none';selected=null}
+function stats(){
+  const F=DATA.features;let P=0,W=0,J=0;for(const f of F){P+=f.properties.p;W+=f.properties.w;J+=f.properties.j}
+  $('#stats').innerHTML=`<div class="stat"><b>${fmt(P)}</b><span>residents in units</span></div><div class="stat"><b>${fmt(W)}</b><span>WorldPop, same area</span></div><div class="stat"><b>${fmt(J)}</b><span>jobs (TfC-anchored)</span></div>`;
+}
+let timer=null;
+function play(on){state.playing=on;$('#play').innerHTML=on?'&#10073;&#10073;':'&#9654;';clearInterval(timer);if(on)timer=setInterval(()=>{state.hour=(state.hour+1)%24;refresh()},700)}
+async function init(){
+  const [d,m]=await Promise.all([fetch('data/units.geojson').then(r=>r.json()),fetch('data/meta.json').then(r=>r.json())]);
+  DATA=d;META=m;
+  map=new maplibregl.Map({container:'map',style:'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json',center:[31.30,30.06],zoom:9.7,pitch:0,bearing:0,attributionControl:{compact:true},maxZoom:16,minZoom:8});
+  map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
+  overlay=new deck.MapboxOverlay({interleaved:false,layers:[],getTooltip:null});map.addControl(overlay);
+  map.on('load',()=>{
+    // labels on top
+    map.addSource('lab',{type:'vector',url:undefined});
+  });
+  stats();refresh();
+  setTimeout(()=>{$('#loading').style.opacity=0;setTimeout(()=>$('#loading').remove(),500)},300);
+}
+document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');state.mode=b.dataset.m;if(['demand','presence'].includes(state.mode)&&state.hour===8){}refresh()});
+$('#hour').oninput=e=>{state.hour=+e.target.value;refresh()};
+$('#play').onclick=()=>play(!state.playing);
+document.querySelectorAll('#chips button').forEach(b=>b.onclick=()=>{state.hour=+b.dataset.h;if(!['demand','presence'].includes(state.mode)){state.mode='demand';document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m==='demand'))}refresh()});
+$('#ext').onchange=e=>{state.ext=e.target.checked;if(state.ext){map.easeTo({pitch:52,bearing:-18,duration:900})}else map.easeTo({pitch:0,bearing:0,duration:700});refresh()};
+$('#dens').onchange=e=>{state.dens=e.target.checked;refresh()};
+$('#cardx').onclick=hideCard;
+$('#head').onclick=()=>{if(innerWidth<=760)$('#side').classList.toggle('min')};
+addEventListener('resize',()=>{drawChart();if(selected)drawSpark()});
+init().catch(e=>{$('#loading div').textContent='Could not load data: '+e.message});
+// URL state
+const q=new URLSearchParams(location.search);if(q.get('m')&&SPEC[q.get('m')]){state.mode=q.get('m');document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===state.mode))}
+if(q.get('h'))state.hour=+q.get('h');if(q.get('ext')==='1'){state.ext=true;$('#ext').checked=true}if(q.get('min')==='1')$('#side').classList.add('min');
+</script>
+</body>
+</html>

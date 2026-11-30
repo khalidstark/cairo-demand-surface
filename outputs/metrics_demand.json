@@ -1,0 +1,234 @@
+{
+ "dwell_hours_fitted_all": {
+  "work": 5.6,
+  "edu": 3.85,
+  "pers": 1.05
+ },
+ "dwell_fit_2021": {
+  "work": 6.6,
+  "edu": 4.54,
+  "pers": 1.24
+ },
+ "dwell_fit_2024": {
+  "work": 6.8,
+  "edu": 4.68,
+  "pers": 1.28
+ },
+ "home_return_profile_check": {
+  "corr_in_wave_2021": 0.5556337220224736,
+  "TV_dist_in_wave_2021": 0.4801666708012498,
+  "corr_2021params_on_2024": 0.8375106280004277,
+  "TV_2021params_on_2024": 0.10933028421903457,
+  "corr_2024params_on_2021": 0.5572715203868325,
+  "corr_naive_shift8_all": 0.6024970380784619,
+  "corr_model_all": 0.6837106742120389
+ },
+ "survey_hour_counts": [
+  1,
+  1,
+  0,
+  0,
+  0,
+  0,
+  577,
+  1608,
+  2107,
+  2091,
+  1076,
+  782,
+  827,
+  988,
+  996,
+  1720,
+  2482,
+  2340,
+  2161,
+  781,
+  455,
+  424,
+  415,
+  388
+ ],
+ "trip_purpose_share": {
+  "work": 0.3840276514462434,
+  "pers": 0.331999272330362,
+  "home": 0.23570432357043236,
+  "edu": 0.048268752652962224
+ },
+ "attraction_weight_validation": {
+  "work": {
+   "n_trips": 5576,
+   "heldout_poisson_deviance_model": 14450.30142887092,
+   "heldout_poisson_deviance_population_only": 23965.75420019507,
+   "deviance_reduction_%": 39.704374382871286,
+   "spearman_2km_model": 0.7072639734814414,
+   "spearman_2km_population_only": 0.5877754995189414,
+   "weights": {
+    "jobs_est": 0.8405399871094382,
+    "office": 0.06031905170269982,
+    "government": 0.017786946812463456,
+    "retail_major": 0.04767316695633832,
+    "pop": 0.033680847419060196
+   }
+  },
+  "edu": {
+   "n_trips": 767,
+   "heldout_poisson_deviance_model": 4861.964324415099,
+   "heldout_poisson_deviance_population_only": 6733.915721175739,
+   "deviance_reduction_%": 27.798853954676428,
+   "spearman_2km_model": 0.4486633912969221,
+   "spearman_2km_population_only": 0.4116527764431411,
+   "weights": {
+    "education": 0.45881516094417163,
+    "pop": 0.5411848390558284
+   }
+  },
+  "pers": {
+   "n_trips": 4897,
+   "heldout_poisson_deviance_model": 12517.956924051363,
+   "heldout_poisson_deviance_population_only": 17080.072171998043,
+   "deviance_reduction_%": 26.710163762809202,
+   "spearman_2km_model": 0.7014863198872037,
+   "spearman_2km_population_only": 0.6417699115280114,
+   "weights": {
+    "pop": 0.5392103514211242,
+    "food": 0.036288981010475126,
+    "retail": 0.01302041706940663,
+    "retail_major": 0.02532489435423765,
+    "leisure": 0.0,
+    "health": 0.031460766535663966,
+    "finance": 0.030761811352674043,
+    "worship": 0.03847592037109108,
+    "government": 0.028862872360581705,
+    "transit": 0.2164504816208318,
+    "tourism": 0.019044087851110794,
+    "office": 0.021099416052802977
+   }
+  },
+  "home": {
+   "n_trips": 3457,
+   "weights": {
+    "pop": 1.0
+   }
+  }
+ },
+ "citywide_out_of_home_share_by_hour": [
+  0.048,
+  0.038,
+  0.03,
+  0.024,
+  0.02,
+  0.022,
+  0.046,
+  0.103,
+  0.172,
+  0.216,
+  0.216,
+  0.195,
+  0.177,
+  0.165,
+  0.16,
+  0.168,
+  0.182,
+  0.186,
+  0.174,
+  0.144,
+  0.112,
+  0.089,
+  0.073,
+  0.06
+ ],
+ "citywide_trip_ends_per_hour_M": [
+  0.702,
+  0.548,
+  0.444,
+  0.368,
+  0.326,
+  0.493,
+  1.358,
+  2.949,
+  4.255,
+  4.555,
+  3.823,
+  3.189,
+  3.048,
+  3.106,
+  3.342,
+  4.029,
+  4.788,
+  5.046,
+  4.621,
+  3.432,
+  2.276,
+  1.548,
+  1.156,
+  0.915
+ ],
+ "trip_ends_per_day_M": 60.31669216717109,
+ "trip_end_unit_hour_mean": 345.40894818106955,
+ "period_vs_allday_deviance": {
+  "am_peak (06-10)": {
+   "n": 5314,
+   "deviance_period_specific": 15735.900716512666,
+   "deviance_all_day_average": 17210.310352617154,
+   "deviance_residents_only": 25276.73807014831,
+   "gain_vs_all_day_%": 8.567013644122213
+  },
+  "midday (10-15)": {
+   "n": 3434,
+   "deviance_period_specific": 11398.344508869879,
+   "deviance_all_day_average": 11174.952058489585,
+   "deviance_residents_only": 15361.217468959188,
+   "gain_vs_all_day_%": -1.9990461633397683
+  },
+  "pm_peak (15-19)": {
+   "n": 7563,
+   "deviance_period_specific": 16991.36845101587,
+   "deviance_all_day_average": 17020.43592855226,
+   "deviance_residents_only": 22676.804112060832,
+   "gain_vs_all_day_%": 0.17077986520678268
+  },
+  "evening (19-24)": {
+   "n": 1399,
+   "deviance_period_specific": 7927.064246319063,
+   "deviance_all_day_average": 7501.835914619649,
+   "deviance_residents_only": 9022.969666159195,
+   "gain_vs_all_day_%": -5.668323548249377
+  }
+ },
+ "period_spatial_validation_2km": {
+  "am_peak (06-10)": {
+   "n_nonhome_dest": 5148,
+   "spearman_2km_dynamic_nonhome_attr": 0.7047306666701859,
+   "spearman_2km_static_residents": 0.5911892968785346,
+   "spearman_2km_static_jobs": 0.68379165912484,
+   "n_home_dest": 166,
+   "spearman_2km_home_dest_vs_residents": 0.4093670414647088
+  },
+  "midday (10-15)": {
+   "n_nonhome_dest": 3186,
+   "spearman_2km_dynamic_nonhome_attr": 0.6368728105931019,
+   "spearman_2km_static_residents": 0.5495108408222852,
+   "spearman_2km_static_jobs": 0.6385669548911334,
+   "n_home_dest": 248,
+   "spearman_2km_home_dest_vs_residents": 0.4230809792933502
+  },
+  "pm_peak (15-19)": {
+   "n_nonhome_dest": 4779,
+   "spearman_2km_dynamic_nonhome_attr": 0.6912568157265002,
+   "spearman_2km_static_residents": 0.6050611635496528,
+   "spearman_2km_static_jobs": 0.695529976593099,
+   "n_home_dest": 2784,
+   "spearman_2km_home_dest_vs_residents": 0.6029268166820123
+  },
+  "evening (19-24)": {
+   "n_nonhome_dest": 1140,
+   "spearman_2km_dynamic_nonhome_attr": 0.47493820447567225,
+   "spearman_2km_static_residents": 0.4284781837820917,
+   "spearman_2km_static_jobs": 0.5035750909468624,
+   "n_home_dest": 259,
+   "spearman_2km_home_dest_vs_residents": 0.412067109750053
+  }
+ },
+ "hourly_interval_note": "lo/hi = 5th/95th percentile of a 60-draw Monte Carlo (unit population/jobs intervals, bootstrap of survey profiles, dwell +-15%, mobility rate +-12%)"
+}

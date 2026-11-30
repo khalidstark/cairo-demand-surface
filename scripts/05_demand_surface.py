@@ -84,10 +84,13 @@ def returns_profile(prf, means):
             for k, pk in enumerate(d):
                 r[(t + k + 1) % 24] += a[t] * pk        # leaves between t+k and t+k+1 -> trip starts in the next hour bin (midpoint)
     return r / r.sum()
+PRIOR_DWELL = dict(work=8.0, edu=5.5, pers=1.5)       # prior mean stay (h): full-time work day, school day, errand/shopping
 def fit_dwell(Tsub):
+    """one free parameter k scales all prior dwell means (identifiable); k fitted so that the model-implied return-home profile matches the observed 'home' profile"""
     prf = profiles(Tsub); obs = prf['home']
-    f = lambda m: float(((returns_profile(prf, dict(work=m[0], edu=m[1], pers=m[2])) - obs)**2).sum())
-    r = minimize(f, [8., 5.5, 1.5], bounds=[(5, 11), (3, 8), (0.5, 3)], method='L-BFGS-B', options=dict(eps=1e-2)); return dict(work=r.x[0], edu=r.x[1], pers=r.x[2]), r.fun
+    ks = np.linspace(0.4, 1.6, 49)
+    sse = [float(((returns_profile(prf, {p: k * v for p, v in PRIOR_DWELL.items()}) - obs)**2).sum()) for k in ks]
+    k = ks[int(np.argmin(sse))]; return {p: k * v for p, v in PRIOR_DWELL.items()}, min(sse)
 dw_all, sse = fit_dwell(T)
 dw21, _ = fit_dwell(T[T.year == 2021]); dw24, _ = fit_dwell(T[T.year == 2024])
 def corr_ret(prf_fit, dw, Tobs):
@@ -167,7 +170,7 @@ pres_u, prod_u, attr_u, aux = surface(PRF, dw_all, pop_est, W)
 te = prod_u + attr_u
 res['citywide_out_of_home_share_by_hour'] = [round(float(x), 3) for x in aux['out_frac']]
 res['citywide_trip_ends_per_hour_M'] = [round(float(x) / 1e6, 3) for x in te.sum(0)]
-res['trip_ends_per_day_M'] = float(te.sum() / 1e6)
+res['trip_ends_per_day_M'] = float(te.sum() / 1e6); res['trip_end_unit_hour_mean'] = float(te.mean())
 # ---- period-specific spatial validation: do hour-specific attraction surfaces explain *when* destinations occur where?
 bins = {'am_peak (06-10)': range(6, 10), 'midday (10-15)': range(10, 15), 'pm_peak (15-19)': range(15, 19), 'evening (19-24)': range(19, 24)}
 blk2 = pd.Series(list(zip((cenU[:, 0] // 2000).astype(int), (cenU[:, 1] // 2000).astype(int)))).astype('category').cat.codes.values
@@ -180,6 +183,16 @@ for nm, hrs in bins.items():
     sv[nm] = {'n_nonhome_dest': int(len(d)), 'spearman_2km_dynamic_nonhome_attr': float(spearmanr(agg2(y_u), agg2(attr_u[:, list(hrs)].sum(1)))[0]),
               'spearman_2km_static_residents': float(spearmanr(agg2(y_u), agg2(pop_est))[0]), 'spearman_2km_static_jobs': float(spearmanr(agg2(y_u), agg2(jobs_est))[0]),
               'n_home_dest': int(len(d2)), 'spearman_2km_home_dest_vs_residents': float(spearmanr(agg2(yh), agg2(pop_est))[0])}
+
+# ---- does time variation help? per period, Poisson deviance of destinations (all purposes, units covered) under the period-specific attraction vs the all-day-average attraction
+def pdev2(y_, lam):
+    lam = lam / lam.sum() * y_.sum() + 1e-9; return float(2 * np.sum(np.where(y_ > 0, y_ * np.log(np.maximum(y_, 1e-9) / lam), 0) - (y_ - lam)))
+dv = {}
+for nm, hrs_ in bins.items():
+    d = T[T.h.isin(list(hrs_)) & (T.d_u >= 0)]; y_u = np.bincount(d.d_u, minlength=len(F)).astype(float)
+    dv[nm] = {'n': int(len(d)), 'deviance_period_specific': pdev2(y_u, attr_u[:, list(hrs_)].sum(1)), 'deviance_all_day_average': pdev2(y_u, attr_u.sum(1)), 'deviance_residents_only': pdev2(y_u, pop_est)}
+    dv[nm]['gain_vs_all_day_%'] = 100 * (1 - dv[nm]['deviance_period_specific'] / dv[nm]['deviance_all_day_average'])
+res['period_vs_allday_deviance'] = dv; log('deviance period vs all-day', {k: round(v['gain_vs_all_day_%'], 2) for k, v in dv.items()})
 res['period_spatial_validation_2km'] = sv; log(json.dumps(sv, indent=0)[:1500])
 
 # ======================= 6. uncertainty on hourly index: Monte Carlo over (population, jobs, profile bootstrap by survey day, dwell, mobility rate)
