@@ -45,7 +45,7 @@ h1 em{color:var(--accent);font-style:italic}
 #legend{margin-top:12px}
 #bar{height:10px;border-radius:5px;margin:6px 0 4px}
 #ticks{display:flex;justify-content:space-between;font:400 11px 'DM Mono',monospace;color:var(--mute)}
-#note{font-size:11.5px;color:var(--dim);line-height:1.45;margin-top:10px}
+#note{font-size:11.5px;color:var(--dim);line-height:1.45;margin-top:10px;margin-bottom:10px}
 #chart{width:100%;height:84px;display:block;margin-top:2px}
 #stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 4px}
 .stat{border:1px solid var(--line);border-radius:10px;padding:8px 9px}
@@ -88,7 +88,7 @@ h1 em{color:var(--accent);font-style:italic}
   <div id="head" class="glass">
     <div class="kicker">GIW26 · Greater Cairo · demand surface</div>
     <h1>Cairo <em>Pulse</em></h1>
-    <p class="sub">7,276 functional spatial units replace the 100 m grid. Population anchored to CAPMAS 2018; hourly demand calibrated on 22,220 real TfC trips.</p>
+    <p class="sub">7,276 functional spatial units replace the 100 m grid. Population anchored to CAPMAS 2018; hourly shape calibrated on 22,220 real TfC trips. Hourly levels and presence are modelled; night hours are assumed.</p>
   </div>
   <div id="ctrl" class="glass">
     <div class="lbl">Layer</div>
@@ -116,10 +116,10 @@ h1 em{color:var(--accent);font-style:italic}
       <div class="lbl" id="legtitle">Residents per km&sup2;</div>
       <div id="bar"></div><div id="ticks"></div>
     </div>
-    <div id="stats"></div>
-    <div class="lbl" style="margin-top:14px">Citywide trip ends/h (orange, millions) vs TfC survey counts (blue bars)</div>
-    <canvas id="chart"></canvas>
     <div id="note"></div>
+    <div id="stats"></div>
+    <div class="lbl" style="margin-top:14px">Trip ends/h, modelled (orange) vs survey interviews (blue; none 00-05)</div>
+    <canvas id="chart"></canvas>
   </div>
 </aside>
 
@@ -134,7 +134,7 @@ const state={mode:'pop',hour:8,ext:false,dens:true,playing:false};
 let DATA=null,META=null,overlay=null,map=null,selected=null,vmax={};
 const fmt=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e4?Math.round(n/1e3)+'k':n>=1e3?(n/1e3).toFixed(1)+'k':Math.round(n).toString();
 const fmtp=n=>Math.round(n).toLocaleString('en-US');
-const period=h=>h<6||h>=21?'NIGHT':h<10?'AM PEAK':h<15?'MIDDAY':h<19?'PM PEAK':'EVENING';
+const period=h=>h<6?'NIGHT · ASSUMED':h>=21?'NIGHT':h<10?'AM PEAK':h<15?'MIDDAY':h<19?'PM PEAK':'EVENING';
 // color ramps
 const RAMPS={
  seq:[[13,8,35],[62,14,98],[121,28,109],[183,55,84],[230,106,48],[250,170,50],[252,236,134]],
@@ -215,13 +215,14 @@ function refresh(){
   if(selected)drawSpark();
 }
 function updateNote(){
+  const T=META.totals,I=META.inputs,M1=v=>(v/1e6).toFixed(2)+' M',pc=v=>(v*100).toFixed(1)+'%';
   const N={
-   pop:'Population model trained on 1,525 TfC hexagons (CAPMAS 2018) with spatial block cross-validation; inside the hexagon footprint totals are controlled to the survey figures, elsewhere extrapolated.',
-   demand:'Trip ends (departures + arrivals). Shape calibrated on the TfC OD survey; absolute level assumes 1.05 trips/person/day. Night hours are inferred, the survey covers 06-23.',
-   presence:'Residents at home + people at workplaces, schools and activity POIs, from arrival profiles and fitted dwell times. Inferred, not validated against phone data.',
-   dn:'Ratio of average presence 10:00-16:00 to 23:00-05:00. Above 1: job/school/shop districts; below 1: dormitory neighbourhoods.',
+   pop:`Population model trained on 1,525 TfC hexagons (CAPMAS 2018) with spatial block cross-validation. Units inside the hexagons are controlled to TfC totals (${M1(T.pop_controlled)}); the other ${pc(T.share_units_extrapolated)} of units are extrapolated and hold ${pc(T.share_pop_extrapolated)} of people. No truth below hexagon size.`,
+   demand:`Modelled trip ends, ${M1(META.trip_ends_per_day_M*1e6)}/day. Shape: TfC survey interview hours (proxy for trip hours). Level: ${I.mobility_rate_trips_per_person_day.toFixed(2)} motorised trips/person/day (JICA CREATS, 2001), not a count. ASSUMED: hours 00-05 are not surveyed and are set to ${Math.round(I.night_floor_fraction_of_21_23h*100)}% of the 21-23h rate.`,
+   presence:`Residents at home + people at workplaces, schools and activity POIs. Modelled, not measured: no phone or counter data exist for Cairo. ASSUMED: dwell-time priors (work ${I.dwell_prior_hours_assumed.work} h, school ${I.dwell_prior_hours_assumed.edu} h, errands ${I.dwell_prior_hours_assumed.pers} h) scaled by one fitted factor; hours 00-05 follow the assumed night floor.`,
+   dn:'Modelled, not measured; the night half uses the assumed 00-05 profile. Ratio of average presence 10:00-16:00 to 23:00-05:00. Above 1: job/school/shop districts; below 1: dormitory neighbourhoods.',
    wp:'Where functional units and WorldPop (2020, 100 m) disagree. Orange: units give more people than WorldPop.',
-   unc:'Conformal intervals: validated on held-out spatial blocks at hexagon level; the unit-level width adds an allocation term (inferred).'};
+   unc:'Conformal intervals: validated on held-out spatial blocks at hexagon level; the unit-level width adds a 15% total term and an allocation term, both assumed and untested (no unit-level truth).'};
   $('#note').textContent=N[state.mode];
 }
 function drawChart(){
@@ -253,13 +254,13 @@ function showCard(f){
    <tr><td>Present at ${String(h).padStart(2,'0')}:00</td><td>${fmtp(p.q[h])}</td></tr>
    <tr><td>Midday ÷ night</td><td>${p.dn.toFixed(2)}×</td></tr>
   </table>
-  <div class="lbl" style="margin-top:10px">Trip ends per hour (band: 90% Monte Carlo)</div><canvas id="spark"></canvas>`;
+  <div class="lbl" style="margin-top:10px">Trip ends per hour, modelled (band: 90% Monte Carlo; 00-05 assumed)</div><canvas id="spark"></canvas>`;
   $('#card').style.display='block';drawSpark();
 }
 function hideCard(){$('#card').style.display='none';selected=null}
 function stats(){
   const F=DATA.features;let P=0,W=0,J=0;for(const f of F){P+=f.properties.p;W+=f.properties.w;J+=f.properties.j}
-  $('#stats').innerHTML=`<div class="stat"><b>${fmt(P)}</b><span>residents in units</span></div><div class="stat"><b>${fmt(W)}</b><span>WorldPop, same area</span></div><div class="stat"><b>${fmt(J)}</b><span>jobs (TfC-anchored)</span></div>`;
+  $('#stats').innerHTML=`<div class="stat"><b>${fmt(P)}</b><span>residents, of which ${(META.totals.pop_extrapolated/1e6).toFixed(2)}M extrapolated</span></div><div class="stat"><b>${fmt(W)}</b><span>WorldPop, same area</span></div><div class="stat"><b>${fmt(J)}</b><span>jobs, of which ${(META.totals.jobs_extrapolated/1e6).toFixed(2)}M extrapolated</span></div>`;
 }
 let timer=null;
 function play(on){state.playing=on;$('#play').innerHTML=on?'&#10073;&#10073;':'&#9654;';clearInterval(timer);if(on)timer=setInterval(()=>{state.hour=(state.hour+1)%24;refresh()},700)}
