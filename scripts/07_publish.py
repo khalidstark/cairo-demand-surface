@@ -1,4 +1,4 @@
-"""Publish the shared output contract to /Users/khalid/projects/_shared_data/population/ and (only if all checks pass and --ready) write READY."""
+"""Publish the shared output contract to <SHARED>/population/ (SHARED is set in common.py; default ../_shared_data) and (only if all checks pass and --ready) write READY."""
 import geopandas as gpd, pandas as pd, numpy as np, json, shutil, sys
 from common import *
 dst = SHARED/'population'; dst.mkdir(parents=True, exist_ok=True)
@@ -16,7 +16,8 @@ U.to_parquet(dst/'units.parquet'); Hh.to_parquet(dst/'hourly_demand.parquet')
 shutil.copy(ROOT/'shared/pop_api.py', dst/'pop_api.py')
 b = mp['spatial_cv']; best = mp['best_model']; bl = mp['baselines_spatial_cv']; f = lambda d: f"WAPE {d['all']['WAPE']*100:.0f}%, R2 {d['all']['R2']:.2f}, RMSE {d['all']['RMSE']:,.0f}"
 cv = mp['conformal_split_spatial_blocks']
-readme = f"""# Greater Cairo demand surface (shared)  -  repo: /Users/khalid/projects/cairo-demand-surface
+tt = md['totals']; inp = md['inputs']; M_ = lambda x: f'{x/1e6:.2f} M'
+readme = f"""# Greater Cairo demand surface (shared)  -  repo: {ROOT}
 
 Status: {'READY marker present when validated (see READY file)' if ok else 'PRELIMINARY'}.  Built {pd.Timestamp.today().date()}.
 
@@ -38,12 +39,18 @@ Ground truth = TfC/CAPMAS-2018 population in 1,525 H3-8 hexagons (16.6 M). Best 
 Intervals (split conformal, calibrated on one spatial fold and tested on another): 90% nominal -> {cv[0]['coverage_heldout_blocks']*100:.1f}% covered on held-out blocks; 80% nominal -> {cv[1]['coverage_heldout_blocks']*100:.1f}%.
 
 ## Caveats (read these)
-1. **Unit-level accuracy is not measured**: no truth exists below hexagon (about 0.87 km2) support, as in the VTG-Pop paper (sector-level supervision only). Inside the TfC hexagon footprint (`pop_source == tfc2018_hex_controlled`) unit totals are rescaled to the TfC hexagon totals (allocation inside hexagons is the model's); elsewhere (`model_extrapolated`, mostly new cities and the fringe) the model is extrapolated and the uncertainty is larger.
+1. **Unit-level accuracy is not measured**: no truth exists below hexagon (about 0.87 km2) support, as in the VTG-Pop paper (sector-level supervision only). Inside the TfC hexagon footprint (`pop_source == tfc2018_hex_controlled`) unit totals are rescaled to the TfC hexagon totals (allocation inside hexagons is the model's); elsewhere (`model_extrapolated`, mostly new cities and the fringe) the model is extrapolated and the uncertainty is larger. Extrapolated units are {tt['share_units_extrapolated']*100:.1f}% of units ({tt['n_units_extrapolated']:,} of {tt['n_units']:,}) and {tt['share_unit_area_extrapolated']*100:.0f}% of unit area, but hold {tt['share_pop_extrapolated']*100:.1f}% of people ({M_(tt['pop_extrapolated'])} of {M_(tt['pop_total'])}) and {tt['share_jobs_extrapolated']*100:.1f}% of jobs.
 2. Population year: CAPMAS 2018 (via TfC). WorldPop is 2020. Growth since then is not modelled.
 3. TfC data (hexagons, jobs, OD trips) are **CC BY-NC**: commercial use of derived products needs a licence.
-4. Hourly demand: the *shape* by purpose is estimated from the TfC OD survey interview time (a proxy for trip time; the survey covers 06:00-23:59 only, so night hours 0-5 are an assumed floor). Absolute levels assume 1.05 trips/person/day (JICA CREATS 0.95-1.16, secondary source). No mobile-phone or counter validation exists. Measured: time-specific attraction beats static residents for AM-peak destinations, and does about as well as static jobs; time variation improves fit over the all-day average only in the AM peak (see METHOD.md).
+4. Hourly demand: the *shape* by purpose is estimated from the TfC OD survey interview time (a proxy for trip time; the survey covers 06:00-23:59 only, so night hours 0-5 are an assumed floor). Absolute levels use {inp['mobility_rate_trips_per_person_day']:.2f} motorised linked trips/person/day: CREATS 2001 base year, 14.4 M motorised trips / 14.4 M people (JICA, CREATS Phase I Final Report Vol. III, 2002, Table 3.9.1, p. 3-84, https://openjicareport.jica.go.jp/pdf/11709938_03.pdf; the same table forecasts 1.21 for 2022). It is a 2001 figure applied to the 2018 population, walking trips are excluded, and no newer observed rate was found. `prod`/`attr` sum to {md['trip_ends_per_day_M']:.1f} M trip ends per day. No mobile-phone or counter validation exists. Measured: time-specific attraction beats static residents for AM-peak destinations, and does about as well as static jobs; time variation improves fit over the all-day average only in the AM peak (see METHOD.md).
 5. `pop_lo/hi` at unit level add an allocation term from model disagreement (heuristic); only the hexagon-level part is validated.
-6. Jobs: TfC hexagon jobs (5.59 M, 2019) are the supervision; jobs model spatial-CV WAPE {mj['spatial_cv'][mj['best_model']]['all']['WAPE']*100:.0f}%, R2 {mj['spatial_cv'][mj['best_model']]['all']['R2']:.2f} (WorldPop-as-jobs baseline: R2 {mj['baselines_spatial_cv']['WorldPop 100 m (aggregated, 2020)']['all']['R2']:.2f}).
+6. Jobs: TfC hexagon jobs ({M_(tt['jobs_target_tfc_hexagons'])}, 2019) are the supervision. `jobs_est` sums to {M_(tt['jobs_total'])} = {M_(tt['jobs_controlled'])} in TfC-controlled units + {M_(tt['jobs_extrapolated'])} model extrapolation outside the hexagon footprint (the uncontrolled model summed to {M_(tt['jobs_model_before_control'])}). `pop_source` marks the controlled units for jobs as well as population; jobs model spatial-CV WAPE {mj['spatial_cv'][mj['best_model']]['all']['WAPE']*100:.0f}%, R2 {mj['spatial_cv'][mj['best_model']]['all']['R2']:.2f} (WorldPop-as-jobs baseline: R2 {mj['baselines_spatial_cv']['WorldPop 100 m (aggregated, 2020)']['all']['R2']:.2f}).
+
+## Assumed inputs (not measured; plainly labelled in the repo's docs/METHOD.md section 7)
+Night hours 0-5 of every hourly profile (floor = {inp['night_floor_fraction_of_21_23h']*100:.0f}% of the 21-23h interview rate; the survey has {inp['survey_interviews_in_night_hours']} interviews in those hours); interview hour used as trip hour; prior dwell times (work 8 h, school 5.5 h, errands 1.5 h, gamma shape 2) scaled by one fitted factor; half of daily trips are outbound legs with returns by closure; school places proxied by OSM education POI counts; Monte Carlo spreads (dwell 15%, mobility rate 12%); the 15% total-uncertainty term and the allocation term in `pop_lo/hi` and `jobs_lo/hi`.
+
+## Change log
+* 2026-11-30 (second build): mobility rate 1.05 (unverified secondary citation) replaced by the sourced CREATS 2001 value 1.00. Effect: `prod` and `attr` in `hourly_demand.parquet` are multiplied by 0.9524 (sum {md['trip_ends_per_day_M']:.2f} M trip ends/day, was 39.46 M); `presence` changes by at most a few percent per unit-hour (hourly totals unchanged); `presence_day_night_ratio` in `units.parquet` moves slightly. `demand_index`, `lo`, `hi`, all population and jobs columns, geometry, unit ids, file names and column names are unchanged.
 """
 (dst/'README.md').write_text(readme)
 if ok and '--ready' in sys.argv:
