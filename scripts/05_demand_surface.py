@@ -59,6 +59,7 @@ T['o_u'] = to_unit(ox, oy); T['d_u'] = to_unit(dx, dy)
 grp = {'work': 'work', 'work_related': 'work', 'education': 'edu', 'personal': 'pers', 'other': 'pers', 'home': 'home'}
 T['p'] = T.trip_purpose.map(grp)
 log('trips', len(T), 'dest inside units', (T.d_u >= 0).mean(), T.p.value_counts().to_dict())
+NIGHT_FLOOR = 0.25      # ASSUMED: hours 0-5 are not surveyed (2 of 22,220 interviews) -> set to 25% of the 21-23h mean interview rate
 def circ_smooth(v, bw=0.8):
     k = np.exp(-0.5 * (np.arange(-6, 7) / bw)**2); k /= k.sum(); vv = np.r_[v[-6:], v, v[:6]]; return np.convolve(vv, k, 'same')[6:-6]
 def profiles(Tsub, night_floor=True):
@@ -66,7 +67,7 @@ def profiles(Tsub, night_floor=True):
     for p in ['work', 'edu', 'pers', 'home']:
         c = np.bincount(Tsub.h[Tsub.p == p], minlength=24).astype(float)
         if night_floor:   # survey covers 06-23 only: night hours are NOT observed -> inferred floor = 25% of the 21-23 mean rate
-            fl = 0.25 * c[21:24].mean(); c[0:6] = fl
+            fl = NIGHT_FLOOR * c[21:24].mean(); c[0:6] = fl
         c = circ_smooth(c); out[p] = c / c.sum()
     return out
 share = T.p.value_counts(normalize=True).to_dict()
@@ -146,7 +147,12 @@ for p, fd in feats.items():
 res['attraction_weight_validation'] = val; log('attraction validation', {k: {a: (round(b, 3) if isinstance(b, float) else b) for a, b in v.items() if a != 'weights'} for k, v in val.items()})
 
 # ======================= 5. hourly surface
-M_RATE = 1.05                                     # trips/person/day (JICA CREATS 0.95-1.16, secondary source)
+# Motorised linked trips per person per day. Source (read 2026-11-30): JICA, CREATS Phase I Final Report Vol. III (2002),
+# Table 3.9.1 "Impact of Planning Data", p. 3-84: 2001 base year 14.4 M motorised trips / 14.4 M people = 1.00;
+# the same table's forecast for 2022 is 25.1 M / 20.7 M = 1.21 (a forecast, not an observation).
+# https://openjicareport.jica.go.jp/pdf/11709938_03.pdf . No newer observed rate was found; the 2001 value is used as is.
+M_RATE = 1.00
+M_RATE_SD_LOG = 0.12                              # ASSUMED spread of the rate in the Monte Carlo; its 95th percentile (1.22) reaches the CREATS 2022 forecast
 Ptot = pop_est.sum()
 def surface(prf, dw, pop_u, W_, m=M_RATE, sh=share):
     nh = sh['work'] + sh['edu'] + sh['pers']
@@ -209,7 +215,7 @@ for b in range(NMC):
     pop_b = pop_est * np.exp(rng.normal(0, 1, len(F)) * sd_p - 0.5 * sd_p**2)
     W_b = dict(W)                                       # attraction weights: jobs perturbed
     jb = jobs_est * np.exp(rng.normal(0, 1, len(F)) * sd_j - 0.5 * sd_j**2); wj = feats['work']; Wk = W['work'] * (0.5 + 0.5 * jb / np.maximum(jobs_est, 1e-9)); W_b['work'] = Wk / Wk.sum()
-    _, pr_b, at_b, _ = surface(prf_b, dwb, pop_b, W_b, m=M_RATE * np.exp(rng.normal(0, 0.12)), sh=sh_b)
+    _, pr_b, at_b, _ = surface(prf_b, dwb, pop_b, W_b, m=M_RATE * np.exp(rng.normal(0, M_RATE_SD_LOG)), sh=sh_b)
     idx_samples[b] = ((pr_b + at_b) / base_mean).astype('float32')
 dem = te / base_mean
 lo_h = np.quantile(idx_samples, 0.05, axis=0); hi_h = np.quantile(idx_samples, 0.95, axis=0); log('MC done')
@@ -231,6 +237,23 @@ long = pd.DataFrame({'unit_id': np.repeat(F.unit_id.values.astype('int32'), 24),
                      'presence': pres_u.ravel().astype('float32'), 'prod': (prod_u / 1.0).ravel().astype('float32'), 'attr': attr_u.ravel().astype('float32')})
 long['lo'] = np.minimum(long.lo, long.demand_index); long['hi'] = np.maximum(long.hi, long.demand_index)
 long.to_parquet(PROC/'hourly_demand.parquet')
+# ---- totals by source and the assumed inputs, so that documents and the viewer quote one set of numbers
+ext = ~pop_ctrl; Pin = P[P.hex_id != 'none']
+res['totals'] = {
+ 'n_units': int(len(F)), 'n_units_controlled': int(pop_ctrl.sum()), 'n_units_extrapolated': int(ext.sum()), 'share_units_extrapolated': float(ext.mean()),
+ 'pop_total': float(pop_est.sum()), 'pop_controlled': float(pop_est[pop_ctrl].sum()), 'pop_extrapolated': float(pop_est[ext].sum()), 'share_pop_extrapolated': float(pop_est[ext].sum() / pop_est.sum()),
+ 'pop_model_before_control': float(pop_model.sum()), 'pop_target_tfc_hexagons': float(H['pop'].sum()), 'worldpop_in_units': float(F.wp_pop.sum()),
+ 'jobs_total': float(jobs_est.sum()), 'jobs_controlled': float(jobs_est[jobs_ctrl].sum()), 'jobs_extrapolated': float(jobs_est[~jobs_ctrl].sum()), 'share_jobs_extrapolated': float(jobs_est[~jobs_ctrl].sum() / jobs_est.sum()),
+ 'jobs_model_before_control': float(jobs_model.sum()), 'jobs_target_tfc_hexagons': float(H['jobs'].sum()),
+ 'share_buildings_outside_hexagons': float(1 - Pin.n_b.sum() / P.n_b.sum()), 'share_unit_area_outside_hexagons': float(1 - Pin.area_m2.sum() / P.area_m2.sum()),
+ 'share_unit_area_extrapolated': float(F.area_m2.values[ext].sum() / F.area_m2.sum())}
+res['inputs'] = {
+ 'mobility_rate_trips_per_person_day': M_RATE, 'mobility_rate_status': 'sourced, 2001 vintage, motorised linked trips',
+ 'mobility_rate_source': 'JICA CREATS Phase I Final Report Vol. III (2002), Table 3.9.1, p. 3-84: 14.4 M motorised trips / 14.4 M people (2001); 2022 forecast 25.1 M / 20.7 M = 1.21. https://openjicareport.jica.go.jp/pdf/11709938_03.pdf',
+ 'mobility_rate_sd_log_mc': M_RATE_SD_LOG, 'night_floor_fraction_of_21_23h': NIGHT_FLOOR, 'night_hours_assumed': [0, 1, 2, 3, 4, 5],
+ 'survey_interviews_in_night_hours': int(T.h.lt(6).sum()), 'survey_trips': int(len(T)), 'survey_trips_by_year': {str(k): int(v) for k, v in T.year.value_counts().sort_index().items()},
+ 'dwell_prior_hours_assumed': PRIOR_DWELL, 'dwell_gamma_shape_assumed': 2.0, 'dwell_sd_log_mc_assumed': 0.15,
+ 'controlled_unit_total_uncertainty_assumed': 0.15}
 res['hourly_interval_note'] = 'lo/hi = 5th/95th percentile of a 60-draw Monte Carlo (unit population/jobs intervals, bootstrap of survey profiles, dwell +-15%, mobility rate +-12%)'
 json.dump(res, open(OUT/'metrics_demand.json', 'w'), indent=1, default=float)
 log('written', len(U2), len(long))
