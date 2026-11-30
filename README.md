@@ -11,7 +11,7 @@ Greater Cairo has no open map of where people are by hour of day below district 
 
 <img src="docs/img/pulse_mobile.jpg" alt="Viewer on a phone" width="260">
 
-Screenshots were taken from `web/index.html` in this repo on 2026-11-30 (desktop 1440x900, phone 390x844). The repo has no separate analysis figures; the numbers below come from `outputs/metrics_*.json` and `docs/METHOD.md`.
+Screenshots were retaken from `web/index.html` in this repo on 2026-11-30 after the mobility-rate correction and the assumption labels (desktop 1440x900, phone 390x844). The repo has no separate analysis figures; the numbers below come from `outputs/metrics_*.json` and `docs/METHOD.md`.
 
 ## Key results
 
@@ -29,10 +29,10 @@ Headline (hexagon support, spatial block CV): units model WAPE 41.6%, R2 0.74 vs
 
 * The unit model beats WorldPop aggregation by about 4 points of WAPE and 0.04 of R2. It does **not** beat the 2006-census areal-weighting baseline on WAPE. Without WorldPop (the licence-clean variant A) it is worse than WorldPop. Machine learning adds little over baselines here.
 * Stable over other fold seeds and block sizes: ensemble B 42.1 to 42.6% WAPE against WorldPop 45.2 to 46.0%.
-* Units: 7,276, median 19 ha (p10 4.7 ha, p90 138 ha). Totals: 18.79 M people in units (TfC hexagons 16.6 M; WorldPop 21.5 M over the same units). 4,617 units holding 16.5 M people are controlled to the TfC hexagon totals; 2,659 units holding 2.2 M are model extrapolation (mainly new cities and fringe).
-* Jobs model (TfC jobs hexagons, 5.59 M jobs): ensemble B WAPE 52.5%, R2 0.62; WorldPop-as-jobs baseline 68.1%, R2 0.32. Unit jobs sum to 6.26 M in the viewer data.
+* Units: 7,276, median 19 ha (p10 4.7 ha, p90 138 ha). Totals: 18.79 M people in units (TfC hexagons 16.6 M; WorldPop 21.5 M over the same units). 4,617 units holding 16.54 M people are controlled to the TfC hexagon totals; 2,659 units (36.5% of units) holding 2.25 M people (12.0% of people) are model extrapolation (mainly new cities and fringe).
+* Jobs model (TfC jobs hexagons, 5.59 M jobs): ensemble B WAPE 52.5%, R2 0.62; WorldPop-as-jobs baseline 68.1%, R2 0.32. Unit jobs (`jobs_est`, shown in the viewer) sum to 6.26 M = 5.61 M in TfC-controlled units + 0.65 M model extrapolation outside the hexagon footprint; the model before control summed to 6.15 M.
 * Intervals: nominal 90% covers 88.8% of held-out blocks (84 to 93% per fold); nominal 80% covers 79.5%. Jobs: 89.3% and 79.0%. They are wide: a 90% interval spans roughly a factor of 13 around the prediction for small hexagons, 6.7 for medium, 2.6 for the largest third. Unit-level median relative half-width is +-106%.
-* Hourly layer: 39.5 M trip ends per day; citywide trip ends peak at 09:00 (3.0 M per hour) and 17:00 (3.3 M), trough at 04:00 (0.2 M). These levels follow from an assumed 1.05 trips/person/day, not from counts.
+* Hourly layer: 37.6 M trip ends per day; citywide trip ends peak at 09:00 (2.8 M per hour) and 17:00 (3.1 M), trough at 04:00 (0.2 M, inside the assumed night hours). These levels follow from 1.00 motorised trips/person/day (CREATS 2001 base year), not from counts.
 * Destination weights, validated on real trips out of sample: held-out Poisson deviance falls by 39.7% (work), 27.8% (education), 26.7% (personal) against a population-only model.
 * Time-specific attraction against an all-day average is mixed: 8.6% better in the AM peak, 0.2% in the PM peak, and **worse** by 2.0% midday and 5.7% in the evening.
 
@@ -49,17 +49,18 @@ Fetched 2026-11-30 unless noted. Full table with URLs and local paths: [`docs/DA
 | OpenStreetMap, Geofabrik Egypt extract | 21,689 POIs in 13 categories, roads, rail, water, landuse | ODbL, 2026-11-29 |
 | GlobalBuildingAtlas footprints | 3,195,053 buildings; count and area only, heights unused | CC BY-NC 4.0 for the open product (see GBA licence) |
 | WorldPop Egypt constrained 100 m | Baseline and feature; 21.5 M people inside the units | CC BY 4.0, 2020 |
-| JICA CREATS (secondary summary) | 0.95-1.16 trips per person per day | n/a |
+| JICA CREATS Phase I Final Report Vol. III (2002), Table 3.9.1 | 14.4 M motorised trips / 14.4 M people in 2001 = 1.00 trips per person per day | JICA open report; PDF read 2026-11-30 |
 
 **What is not real, or is assumed**
 
 * **No unit-level truth.** Accuracy is measured at hexagon support (about 87 ha) only. The TfC target is itself largely a shiakha-level surface (shiakha means explain 80% of the variance of log hexagon density), so it cannot reward allocation skill below that.
 * **No phone, GPS or counter data.** RES_078 is supervised by phone GPS; here the hourly layer is a calibrated structural model, not a learned regression. Hourly presence is inferred.
-* **Absolute hourly level is assumed**: 1.05 trips/person/day (JICA CREATS range 0.95-1.16, secondary source).
-* **Hour-of-day shape** comes from survey interview hours, which proxy trip time; fieldwork schedules are not uniform. The survey covers 06:00-23:59 only; hours 0-5 are set to 25% of the 21-23h rate.
-* **Dwell times** are priors scaled by one fitted factor (k = 0.70: work 5.6 h, school 3.9 h, errands 1.05 h). Weakly identified; indicative only.
+* **Absolute hourly level is sourced but old and unvalidated**: 1.00 motorised trips/person/day from the CREATS 2001 base year, applied to the 2018 population; walking is excluded and there are no counts to check it. (Until 2026-11-30 the repo used 1.05 from a secondary summary that had not been checked against the report.)
+* **Hour-of-day shape** comes from survey interview hours, which proxy trip time; fieldwork schedules are not uniform. The survey covers 06:00-23:59 only (2 of 22,220 interviews fall in hours 0-5); hours 0-5 are **assumed**: set to 25% of the 21-23h rate.
+* **Dwell times** are assumed priors (work 8 h, school 5.5 h, errands 1.5 h) scaled by one fitted factor (k = 0.70: work 5.6 h, school 3.9 h, errands 1.05 h). Weakly identified; indicative only.
 * **Unit-level intervals** add a 15% total-uncertainty term (assumed) and an allocation term that is a heuristic; their coverage was not tested.
-* Units outside the TfC hexagon footprint are extrapolated by the model (`pop_source = model_extrapolated`).
+* Units outside the TfC hexagon footprint are extrapolated by the model (`pop_source = model_extrapolated`): 12.0% of people, 10.3% of jobs.
+* School places are proxied by the number of OSM education POIs. The full list of assumed inputs is in `docs/METHOD.md` section 7; the viewer repeats the relevant ones under each layer.
 * Pricing in the business model is assumption only; no price discovery was done.
 * Not found: a shiakha-level census more recent than 2006. A CAPMAS 2017 shiakha table would be the best extra supervision.
 
@@ -83,7 +84,8 @@ Validated versus inferred, from METHOD.md:
 | Dwell model reproduces the going-home hour profile | Partly validated (correlation 0.68 against 0.60 for a naive 8-hour shift) |
 | Time-specific attraction beats a static surface | Mixed |
 | Hour-of-day shape | Inferred from interview hours |
-| Absolute level (trip ends per hour) | Assumed |
+| Absolute level (trip ends per hour) | Sourced (CREATS 2001 rate) but old; not validated |
+| Night hours 00-05 | Assumed |
 | Hourly presence (people present) | Inferred |
 
 Use the hourly layer for relative patterns by daypart, not as measured counts.
@@ -126,11 +128,11 @@ Open http://localhost:18723 (MapLibre + deck.gl; works on phones). URL parameter
     python scripts/06_export_web.py                # writes web/data/
     python scripts/07_publish.py --ready           # writes the shared outputs; READY only if all checks pass
 
-* Raw inputs are **not** downloaded by these scripts. They are read from `data/raw/` and from sibling folders by absolute path (`scripts/common.py`): the TfC files in `cairo-microbus-feeder/data/raw/tfc/`, the OSM extract and WorldPop raster in `cairo-lastmile-micromobility/data/raw/`, and the GlobalBuildingAtlas parquet in `_shared_data/processed/`. On another machine, edit those paths first.
+* Raw inputs are **not** downloaded by these scripts. They are read from `data/raw/` and from sibling folders next to this repo (`scripts/common.py`, paths relative to the repo's parent folder): the TfC files in `../cairo-microbus-feeder/data/raw/tfc/`, the OSM extract and WorldPop raster in `../cairo-lastmile-micromobility/data/raw/`, and the GlobalBuildingAtlas parquet in `../_shared_data/processed/`. To use other locations set `CAIRO_TFC_DIR`, `CAIRO_OSM_PBF`, `CAIRO_WORLDPOP_TIF` or `CAIRO_SHARED_DATA`.
 * `data/raw/` and `data/processed/` are git-ignored. `outputs/metrics_*.json` and `web/data/` are committed, so the viewer and the documents work without re-running anything.
 * There is no requirements file. The scripts import: geopandas, pandas, numpy, scipy, shapely, pyproj, pyogrio, pyarrow, rasterio, scikit-learn.
 
-**Outputs for other modules**: `/Users/khalid/projects/_shared_data/population/` (`units.parquet`, `hourly_demand.parquet`, `pop_api.py`, `README.md`, `READY`). `pop_api.py` provides `load_units`, `assign_units`, `aggregate_points`, `aggregate_polygons`, `population_within`, `hourly`, `production_attraction`.
+**Outputs for other modules**: `../_shared_data/population/` (`units.parquet`, `hourly_demand.parquet`, `pop_api.py`, `README.md`, `READY`). `pop_api.py` provides `load_units`, `assign_units`, `aggregate_points`, `aggregate_polygons`, `population_within`, `hourly`, `production_attraction`.
 
 ## Repo layout
 
@@ -148,13 +150,13 @@ Open http://localhost:18723 (MapLibre + deck.gl; works on phones). URL parameter
 
 * Unit-level accuracy is not established; only hexagon-level accuracy is measured. Treat `pop_est` of a single small unit as an order of magnitude; sums over many units are much better determined.
 * The accuracy gain over WorldPop is modest, and the 2006-census areal-weighting baseline is slightly better than the model on WAPE (41.0% against 41.6%).
-* Absolute hourly levels and hourly presence are assumed or inferred, with no counters or phone data in the region.
+* Absolute hourly levels rest on a 2001 trip rate and hourly presence is inferred, with no counters or phone data in the region; hours 00-05 are an assumed floor.
 * The target is a shiakha-driven surface at 87 ha support.
 * OSM POIs in Egypt are incomplete (about 1,650 education plus health anchors and 21,689 POIs for 18.8 M people); features concentrate in well-mapped districts.
 * GlobalBuildingAtlas heights are biased low, so only building count and area are used.
 * WorldPop, TfC and the 2006 census have three different vintages (2020, 2018, 2006). New-city growth is the main extrapolation risk.
 * No ablation of unit designs was run; with truth only at hexagon support it could not discriminate between them.
-* The pipeline depends on absolute paths to sibling folders on one machine.
+* The pipeline reads raw inputs from sibling folders (relative paths, overridable by environment variables); it does not download them.
 
 ## Data credits and licences
 
