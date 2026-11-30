@@ -269,10 +269,7 @@ async function init(){
   map=new maplibregl.Map({container:'map',style:'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json',center:[31.30,30.06],zoom:innerWidth<760?8.6:9.7,pitch:0,bearing:0,attributionControl:{compact:true},maxZoom:16,minZoom:8});
   map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
   overlay=new deck.MapboxOverlay({interleaved:false,layers:[],getTooltip:null});map.addControl(overlay);
-  map.on('load',()=>{
-    // labels on top
-    map.addSource('lab',{type:'vector',url:undefined});
-  });
+  fitPad(0);
   stats();refresh();
   setTimeout(()=>{$('#loading').style.opacity=0;setTimeout(()=>$('#loading').remove(),500)},300);
 }
@@ -283,7 +280,10 @@ document.querySelectorAll('#chips button').forEach(b=>b.onclick=()=>{state.hour=
 $('#ext').onchange=e=>{state.ext=e.target.checked;if(state.ext){map.easeTo({pitch:52,bearing:-18,duration:900})}else map.easeTo({pitch:0,bearing:0,duration:700});refresh()};
 $('#dens').onchange=e=>{state.dens=e.target.checked;refresh()};
 $('#cardx').onclick=hideCard;
-$('#head').onclick=()=>{if(innerWidth<=760)$('#side').classList.toggle('min')};
+// keep the city in the part of the map the bottom sheet does not cover (phones)
+function fitPad(ms){if(!map)return;const mob=innerWidth<=760;const r=$('#side').getBoundingClientRect();const b=mob?Math.max(0,Math.min(innerHeight*0.7,innerHeight-r.top)):0;map.easeTo({padding:{top:mob?8:0,left:0,right:0,bottom:Math.round(b)},duration:ms})}
+$('#head').onclick=()=>{if(innerWidth<=760){$('#side').classList.toggle('min');setTimeout(()=>fitPad(350),320)}};
+addEventListener('resize',()=>fitPad(0));
 addEventListener('resize',()=>{drawChart();if(selected)drawSpark()});
 init().catch(e=>{$('#loading div').textContent='Could not load data: '+e.message});
 // URL state
