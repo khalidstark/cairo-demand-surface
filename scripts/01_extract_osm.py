@@ -1,10 +1,7 @@
 """Extract POIs, roads, railways, water and landuse for Greater Cairo from the Geofabrik Egypt PBF
 (shared copy, read-only). Output GeoParquet in EPSG:4326 under data/processed/osm_*.parquet."""
 import pyogrio, geopandas as gpd, pandas as pd, numpy as np, re, sys, time
-from pathlib import Path
-PBF = '/Users/khalid/projects/cairo-lastmile-micromobility/data/raw/egypt-latest.osm.pbf'
-BBOX = (30.8, 29.7, 31.9, 30.4)
-OUT = Path(__file__).resolve().parents[1] / 'data/processed'
+from common import OSM_PBF as PBF, BBOX, PROC as OUT
 t0 = time.time()
 
 def tags(s):
