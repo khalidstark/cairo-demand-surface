@@ -21,5 +21,5 @@ for k, (r, g) in enumerate(zip(U.itertuples(), G.geometry)):
 out = WEB = ROOT/'web/data'; out.mkdir(exist_ok=True)
 json.dump({'type': 'FeatureCollection', 'features': feats}, open(out/'units.geojson', 'w'), separators=(',', ':'))
 te = D['citywide_trip_ends_per_hour_M']; sv = D['survey_hour_counts']
-json.dump({'city_te': te, 'survey': sv}, open(out/'meta.json', 'w'))
+json.dump({'city_te': te, 'survey': sv, 'totals': D['totals'], 'inputs': D['inputs'], 'trip_ends_per_day_M': D['trip_ends_per_day_M']}, open(out/'meta.json', 'w'))
 import os; print(len(feats), 'features', os.path.getsize(out/'units.geojson')/1e6, 'MB')
