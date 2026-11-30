@@ -47,5 +47,5 @@ Intervals (split conformal, calibrated on one spatial fold and tested on another
 """
 (dst/'README.md').write_text(readme)
 if ok and '--ready' in sys.argv:
-    (dst/'READY').write_text(f"validated {pd.Timestamp.now().isoformat()} checks={json.dumps(chk)}\n"); print('READY written')
+    (dst/'READY').write_text(f"validated {pd.Timestamp.now().isoformat()} checks={json.dumps({k: bool(v) for k, v in chk.items()})}\n"); print('READY written')
 print([p.name for p in dst.iterdir()], sum(p.stat().st_size for p in dst.iterdir())/1e6, 'MB')
